@@ -53,7 +53,7 @@ Indentation: 4-space default. 2-space for `*.{sh,zsh,tmpl,json,xml,yml,yaml}`. S
 
 ## Shell Entrypoints
 
-- **Linux/macOS:** `home/dot_zshrc.tmpl` → `~/.zshrc`. Runs on every interactive zsh login. **Must source `~/.utilities.sh` on the first line** — functions used in `.zshrc` are defined there. User-customizable hooks: `~/.customrc.pre.sh` (after env vars, before git config) and `~/.customrc.post.sh` (after oh-my-zsh/fzf-git, before completion aliases). These are not managed by chezmoi.
+- **Linux/macOS:** `home/dot_zshrc.tmpl` → `~/.zshrc`. Runs on every interactive zsh login. **Must source `~/.utilities.sh` at the top, before any code that calls its functions.** User-customizable hooks: `~/.customrc.pre.sh` (after env vars, before git config) and `~/.customrc.post.sh` (after oh-my-zsh/fzf-git, before completion aliases). These are not managed by chezmoi.
 - **Windows:** `home/Documents/PowerShell/Profile.ps1` → `$PROFILE`. Only interactive sessions.
 
 ## Chezmoi Configuration
@@ -128,7 +128,7 @@ Each probe downloads the test file and verifies SHA256 in a single `curl` call. 
 
 ## Devcontainer
 
-`.devcontainer/Dockerfile` installs dotfiles into Ubuntu 24.04 with `DOTFILES_EXTRA_BINS=1` and `DOTFILES_ARKADE_BINS=1`. CI (`.github/workflows/devcontainers.yml`) publishes base + Node/Go variants to GHCR and Docker Hub.
+`.devcontainer/Dockerfile` installs dotfiles into Ubuntu 24.04 with `DOTFILES_CAN_SUDO=1`. It does not set `DOTFILES_EXTRA_BINS` or `DOTFILES_ARKADE_BINS`, so the base image contains the default binary set. CI (`.github/workflows/devcontainers.yml`) publishes base + Node/Go variants to GHCR and Docker Hub.
 
 Build locally:
 

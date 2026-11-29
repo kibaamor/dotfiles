@@ -9,8 +9,9 @@ Personal dotfiles managed with [chezmoi](https://www.chezmoi.io/).
 ### Find the fastest mirror (optional; useful in China)
 
 Before installing, run the mirror finder to choose a fast GitHub mirror for your
-network. It tests candidates in parallel and exports the selected URL as
-`DOTFILES_MIRROR`. Set that variable in your environment before continuing.
+network. It tests candidates in parallel and prints an `export DOTFILES_MIRROR=...`
+command. Run the printed command in your current shell, or set the variable
+manually, before continuing.
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/kibaamor/dotfiles/main/find-gh-mirror.sh)
@@ -31,7 +32,7 @@ export GIT_USERNAME=x
 export GIT_USEREMAIL=x@x.x
 # (Optional) Install extra binaries (takes effect at every chezmoi update).
 export DOTFILES_EXTRA_BINS=1
-# (Optional) Install binaries through arkade (takes effect at every chezmoi update).
+# (Optional) Enable the arkade binary group (downloaded directly by chezmoi).
 export DOTFILES_ARKADE_BINS=1
 # (Optional) Choose an agent skill suite (defaults to basic).
 export DOTFILES_AGENT_SKILL_SUIT=basic
@@ -68,7 +69,7 @@ $env:GIT_USERNAME = "x"
 $env:GIT_USEREMAIL = "x@x.x"
 # (Optional) Install extra binaries (takes effect at every chezmoi update).
 $env:DOTFILES_EXTRA_BINS = "1"
-# (Optional) Install binaries through arkade (takes effect at every chezmoi update).
+# (Optional) Enable the arkade binary group (downloaded directly by chezmoi).
 $env:DOTFILES_ARKADE_BINS = "1"
 # (Optional) Choose an agent skill suite (defaults to basic).
 $env:DOTFILES_AGENT_SKILL_SUIT = "basic"
@@ -116,7 +117,7 @@ it defaults to `basic`.
 | `none` | none |
 | `basic` (default) | `ponytail` and `writing-for-agents` |
 | `matt` | `ponytail` and skills from [`mattpocock/skills`](https://github.com/mattpocock/skills) |
-| `superpowers` | `ponytail` and all skills from [`obra/superpowers`](https://github.com/obra/superpowers/tree/main/skills) |
+| `superpowers` | `ponytail` and selected skills from [`obra/superpowers`](https://github.com/obra/superpowers) |
 | Any other value | Template rendering fails with an error |
 
 ```bash
@@ -143,16 +144,16 @@ chezmoi update
 
 ### Installed by default
 
-- [delta](https://github.com/dandavison/delta) — Linux / Windows
+- [delta](https://github.com/dandavison/delta) — Linux (amd64/arm64) / macOS (arm64) / Windows (amd64)
 - [bat](https://github.com/sharkdp/bat) — Linux / macOS / Windows
-- [fd](https://github.com/sharkdp/fd) — Linux / Windows
+- [fd](https://github.com/sharkdp/fd) — Linux (amd64/arm64) / macOS (arm64) / Windows (amd64)
 - [fzf](https://github.com/junegunn/fzf) — Linux / macOS / Windows
 - [direnv](https://github.com/direnv/direnv) — Linux / macOS / Windows
 - [rg](https://github.com/BurntSushi/ripgrep) — Linux / macOS / Windows
 - [lsd](https://github.com/lsd-rs/lsd) — Linux / macOS / Windows
 - [duf](https://github.com/muesli/duf) — Linux / macOS / Windows
 - [age, age-keygen](https://github.com/FiloSottile/age) — Linux / macOS / Windows
-- [tldr](https://github.com/tldr-pages/tlrc) — Linux / macOS / Windows
+- [tldr](https://github.com/tldr-pages/tlrc) — Linux (amd64) / macOS (amd64/arm64) / Windows (amd64)
 - [jq](https://github.com/jqlang/jq) — Linux / macOS / Windows
 - [yq](https://github.com/mikefarah/yq) — Linux / macOS / Windows
 - [gdu](https://github.com/dundee/gdu) — Linux / macOS / Windows
@@ -162,7 +163,7 @@ chezmoi update
 - [gping](https://github.com/orf/gping) — Linux / macOS / Windows
 - [doggo](https://github.com/mr-karan/doggo) — Linux / macOS / Windows
 - [nexttrace](https://github.com/nxtrace/NTrace-core) — Linux / macOS / Windows
-- [ctop](https://github.com/bcicen/ctop) — Linux / Windows
+- [ctop](https://github.com/bcicen/ctop) — Linux (amd64/arm64) / macOS (amd64) / Windows (amd64)
 - [kubecolor](https://github.com/kubecolor/kubecolor) — Linux / macOS / Windows
 - [arkade](https://github.com/alexellis/arkade) — Linux / macOS / Windows
 - [upx](https://github.com/upx/upx) — Linux only
@@ -176,10 +177,10 @@ These binaries are installed only when `DOTFILES_EXTRA_BINS` is non-empty:
 - [kubefwd](https://github.com/txn2/kubefwd) — Linux / macOS / Windows
 - [llmfit](https://github.com/AlexsJones/llmfit) — Linux / macOS / Windows
 
-### Binaries installed via arkade
+### Optional arkade binary group
 
-These binaries are installed through arkade only when `DOTFILES_ARKADE_BINS` is
-non-empty:
+These binaries are downloaded directly by chezmoi only when `DOTFILES_ARKADE_BINS`
+is non-empty:
 
 - [mkcert](https://github.com/FiloSottile/mkcert) — Linux / macOS / Windows
 - [dive](https://github.com/wagoodman/dive) — Linux / macOS / Windows
