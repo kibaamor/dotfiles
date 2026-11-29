@@ -3,79 +3,13 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DATA_DIR="$ROOT_DIR/home/.chezmoidata"
 VERSIONS_FILE="$ROOT_DIR/home/.chezmoidata/versions.yaml"
 CHECKSUMS_FILE="$ROOT_DIR/home/.chezmoidata/checksums.yaml"
 CONFIG_TEMPLATE="$ROOT_DIR/home/.chezmoi.yaml.tmpl"
 EXTERNALS_TEMPLATE="$ROOT_DIR/home/.chezmoiexternal.yaml.tmpl"
+README_FILE="$ROOT_DIR/README.md"
 export GH_PAGER=cat
-
-repos=(
-  "romkatv/powerlevel10k"
-  "zsh-users/zsh-autosuggestions"
-  "zsh-users/zsh-syntax-highlighting"
-  "MichaelAquilina/zsh-you-should-use"
-
-  "junegunn/vim-plug"
-
-  ##############################################################
-  # Default versioned repositories
-  "dandavison/delta"
-  "sharkdp/bat"
-  "sharkdp/fd"
-  "junegunn/fzf"
-  "direnv/direnv"
-  "BurntSushi/ripgrep"
-  "lsd-rs/lsd"
-  "muesli/duf"
-  "FiloSottile/age"
-  "tldr-pages/tlrc"
-  "jqlang/jq"
-  "mikefarah/yq"
-  "dundee/gdu"
-  "kibaamor/ipgeo"
-  "kevwan/tproxy"
-  "orf/gping"
-  "mr-karan/doggo"
-  "nxtrace/NTrace-core"
-  "bcicen/ctop"
-  "kubecolor/kubecolor"
-  "alexellis/arkade"
-  "upx/upx"
-  "koalaman/shellcheck"
-  "kibaamor/ipstream"
-
-  ##############################################################
-  # Extra binary repositories
-  "kubeshark/kubeshark"
-  "txn2/kubefwd"
-  "AlexsJones/llmfit"
-
-  ##############################################################
-  # Arkade-managed binary repositories
-  "FiloSottile/mkcert"
-  "wagoodman/dive"
-  "jesseduffield/lazydocker"
-  "kubernetes/minikube"
-  "kubernetes-sigs/kind"
-  "ahmetb/kubectx"
-  "derailed/k9s"
-  "helm/helm"
-)
-
-commit_repos=(
-  "ohmyzsh/ohmyzsh master ohmyzsh"
-  "fdellwing/zsh-bat master zshbat"
-  "kibaamor/vimconf main vimconf"
-  "hugsy/gef main gef"
-  "junegunn/fzf-git.sh main fzfgitsh"
-  "tmux-plugins/tpm master tpm"
-
-  ##############################################################
-  # AI agent skills (synced to ~/.agents/skills)
-  "DietrichGebert/ponytail main ponytail"
-  "mattpocock/skills main mattpocockskills"
-  "obra/superpowers main superpowers"
-)
 
 targets=(
   linux/amd64
@@ -120,10 +54,22 @@ declare -A NEW_VERSIONS=()
 declare -A NEW_COMMITS=()
 declare -A CHECKSUM_CACHE=()
 declare -A NEW_CHECKSUMS=()
+declare -A RESOURCE_GROUPS=()
+declare -A RESOURCE_LABELS=()
+declare -A VERSION_KEYS=()
+declare -A COMMIT_KEYS=()
+declare -A SEEN_RESOURCE_REPOS=()
+declare -A STAGED_OUTPUTS=()
+declare -A OUTPUT_BACKUPS=()
+declare -A OUTPUT_EXISTED=()
+declare -a VERSION_SPECS=()
+declare -a COMMIT_SPECS=()
 declare -a URLS=()
 declare -a WORK_DIRS=()
 RUNNING=0
 SPAWN_FAILURES=0
+STAGING_DIR=""
+COMMIT_IN_PROGRESS=0
 
 die() {
   echo "error: $*" >&2
@@ -134,6 +80,186 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
 
+load_resource_catalog() {
+  local catalog line type repo ref key group label
+  local -a fields=()
+
+  catalog="$(chezmoi --source "$ROOT_DIR" execute-template <<'TEMPLATE'
+{{- define "validate_catalog_field" -}}
+{{- if or (contains "\t" .value) (contains "\r" .value) (contains "\n" .value) -}}
+{{- fail (printf "resource field %s contains a TSV separator" .name) -}}
+{{- end -}}
+{{- end -}}
+{{- range .resources.releases -}}
+{{- $label := "-" -}}
+{{- with index . "label" -}}{{- $label = . -}}{{- end -}}
+{{- template "validate_catalog_field" (dict "name" "release repo" "value" .repo) -}}
+{{- template "validate_catalog_field" (dict "name" "release key" "value" .key) -}}
+{{- template "validate_catalog_field" (dict "name" "release group" "value" .group) -}}
+{{- template "validate_catalog_field" (dict "name" "release label" "value" $label) -}}
+{{- printf "release\t%s\t-\t%s\t%s\t%s\n" .repo .key .group $label -}}
+{{- end -}}
+{{- range .resources.commits -}}
+{{- template "validate_catalog_field" (dict "name" "commit repo" "value" .repo) -}}
+{{- template "validate_catalog_field" (dict "name" "commit ref" "value" .ref) -}}
+{{- template "validate_catalog_field" (dict "name" "commit key" "value" .key) -}}
+{{- template "validate_catalog_field" (dict "name" "commit group" "value" .group) -}}
+{{- printf "commit\t%s\t%s\t%s\t%s\t-\n" .repo .ref .key .group -}}
+{{- end -}}
+TEMPLATE
+  )" || die "failed to render resource catalog"
+
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    fields=()
+    IFS=$'\t' read -r -a fields <<<"$line"
+    ((${#fields[@]} == 6)) || die "invalid resource catalog record: expected 6 tab-separated fields"
+    type="${fields[0]}"
+    repo="${fields[1]}"
+    ref="${fields[2]}"
+    key="${fields[3]}"
+    group="${fields[4]}"
+    label="${fields[5]}"
+    [[ "$repo" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+$ ]] || die "invalid repository in resource catalog: $repo"
+    [[ "$key" =~ ^[[:alnum:]_-]+$ ]] || die "invalid lookup key in resource catalog: $key"
+    [[ "$label" != *$'\r'* ]] || die "carriage returns are not allowed in resource labels"
+
+    case "$type" in
+    release)
+      [[ "$ref" == "-" ]] || die "release resource $key must not have a commit ref"
+      [[ -z "${VERSION_KEYS[$key]+x}" ]] || die "duplicate release key in resource catalog: $key"
+      [[ -z "${SEEN_RESOURCE_REPOS[release:$repo]+x}" ]] || die "duplicate release repository in resource catalog: $repo"
+      case "$group" in
+      shell|default|extra|arkade) ;;
+      *) die "invalid release group in resource catalog: $group" ;;
+      esac
+      VERSION_KEYS["$key"]=1
+      SEEN_RESOURCE_REPOS["release:$repo"]=1
+      VERSION_SPECS+=("$repo $ref $key")
+      RESOURCE_GROUPS["release:$key"]="$group"
+      RESOURCE_LABELS["release:$key"]="$label"
+      ;;
+    commit)
+      [[ "$ref" =~ ^[[:alnum:]_./-]+$ && "$ref" != "-" ]] || die "invalid commit ref for resource $key: $ref"
+      [[ -z "${COMMIT_KEYS[$key]+x}" ]] || die "duplicate commit key in resource catalog: $key"
+      [[ -z "${SEEN_RESOURCE_REPOS[commit:$repo]+x}" ]] || die "duplicate commit repository in resource catalog: $repo"
+      case "$group" in
+      shell|agent-skills) ;;
+      *) die "invalid commit group in resource catalog: $group" ;;
+      esac
+      [[ "$label" == "-" ]] || die "commit resource $key must not have a README display label"
+      COMMIT_KEYS["$key"]=1
+      SEEN_RESOURCE_REPOS["commit:$repo"]=1
+      COMMIT_SPECS+=("$repo $ref $key")
+      RESOURCE_GROUPS["commit:$key"]="$group"
+      RESOURCE_LABELS["commit:$key"]="$label"
+      ;;
+    *)
+      die "unknown resource type in catalog: $type"
+      ;;
+    esac
+  done <<<"$catalog"
+
+  ((${#VERSION_SPECS[@]} > 0)) || die "resource catalog has no versioned repositories"
+  ((${#COMMIT_SPECS[@]} > 0)) || die "resource catalog has no commit-pinned repositories"
+}
+
+readme_section() {
+  local heading="$1"
+
+  awk -v heading="$heading" '
+    $0 == heading { inside = 1; next }
+    /^### / && inside { exit }
+    inside { print }
+  ' "$README_FILE"
+}
+
+readme_section_labels() {
+  local section="$1" line
+  local link_pattern='^- \[(.*)\]\([^)]*\)'
+
+  while IFS= read -r line; do
+    [[ "$line" == "- ["* ]] || continue
+    [[ "$line" =~ $link_pattern ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[1]}"
+  done <<<"$section"
+}
+
+validate_resource_catalog() {
+  local key group label section ref kind label_key labels bullet_count
+  local -a template_refs=()
+  local -a readme_labels=()
+  local -A catalog_labels=()
+  local -A readme_labels_seen=()
+  local default_section extra_section arkade_section
+
+  [[ -f "$EXTERNALS_TEMPLATE" ]] || die "missing external template: $EXTERNALS_TEMPLATE"
+  [[ -f "$README_FILE" ]] || die "missing README: $README_FILE"
+
+  default_section="$(readme_section '### Installed by default')"
+  extra_section="$(readme_section '### Extra binaries')"
+  arkade_section="$(readme_section '### Binaries installed via arkade')"
+
+  for key in "${!VERSION_KEYS[@]}"; do
+    group="${RESOURCE_GROUPS[release:$key]}"
+    label="${RESOURCE_LABELS[release:$key]}"
+    case "$group" in
+    shell)
+      [[ "$label" == "-" ]] || die "shell resource $key must not have a README display label"
+      ;;
+    default|extra|arkade)
+      [[ "$label" != "-" ]] || die "binary resource $key is missing its README display label"
+      label_key="$group:$label"
+      [[ -z "${catalog_labels[$label_key]+x}" ]] || die "duplicate binary label in resource catalog: $label"
+      catalog_labels["$label_key"]="$key"
+      ;;
+    esac
+  done
+
+  for group in default extra arkade; do
+    case "$group" in
+    default) section="$default_section" ;;
+    extra) section="$extra_section" ;;
+    arkade) section="$arkade_section" ;;
+    esac
+    if ! labels="$(readme_section_labels "$section")"; then
+      die "invalid binary link in the README $group section"
+    fi
+    readme_labels=()
+    if [[ -n "$labels" ]]; then
+      mapfile -t readme_labels <<<"$labels"
+    fi
+    bullet_count="$(grep -cE '^- ' <<<"$section" || true)"
+    ((${#readme_labels[@]} == bullet_count)) || die "README $group section contains a non-link binary entry"
+    for label in "${readme_labels[@]}"; do
+      label_key="$group:$label"
+      [[ -n "${catalog_labels[$label_key]+x}" ]] || die "README label '$label' in $group has no matching resource"
+      [[ -z "${readme_labels_seen[$label_key]+x}" ]] || die "duplicate README label '$label' in $group"
+      readme_labels_seen["$label_key"]=1
+    done
+  done
+
+  for label_key in "${!catalog_labels[@]}"; do
+    [[ -n "${readme_labels_seen[$label_key]+x}" ]] || die "resource label '${label_key#*:}' is missing from its README group"
+  done
+
+  mapfile -t template_refs < <(grep -oE '\.(versions|commits)\.[[:alnum:]_-]+' "$EXTERNALS_TEMPLATE" | sort -u)
+  ((${#template_refs[@]} > 0)) || die "no version or commit references found in $EXTERNALS_TEMPLATE"
+  for ref in "${template_refs[@]}"; do
+    ref="${ref#.}"
+    kind="${ref%%.*}"
+    key="${ref#*.}"
+    case "$kind" in
+    versions)
+      [[ -n "${VERSION_KEYS[$key]+x}" ]] || die "external template references missing version resource: $key"
+      ;;
+    commits)
+      [[ -n "${COMMIT_KEYS[$key]+x}" ]] || die "external template references missing commit resource: $key"
+      ;;
+    esac
+  done
+}
+
 new_work_dir() {
   TMP_DIR="$(mktemp -d "$ROOT_DIR/$1.XXXXXX")"
   WORK_DIRS+=("$TMP_DIR")
@@ -141,11 +267,16 @@ new_work_dir() {
 
 cleanup_work_dirs() {
   local dir
+  if ((COMMIT_IN_PROGRESS)); then
+    rollback_staged_outputs
+  fi
   for dir in "${WORK_DIRS[@]}"; do
     rm -rf "$dir"
   done
 }
 trap cleanup_work_dirs EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 spawn() {
   "$@" &
@@ -254,10 +385,6 @@ latest_commit_for() {
     "https://api.github.com/repos/$repo/commits/$ref"
 }
 
-version_key_for() {
-  echo "$1" | cut -d '/' -f 2 | tr -d '-'
-}
-
 canonical_key_for_url() {
   local url="$1"
 
@@ -332,12 +459,22 @@ resolve_all() {
   ((failures == 0)) || die "failed to resolve $label for $failures repo(s)"
 }
 
+resolve_versions() {
+  if ((SKIP_VERSIONS)); then
+    ((${#NEW_VERSIONS[@]} > 0)) || die "no existing versions.yaml to reuse, run without -s first"
+    return
+  fi
+
+  resolve_all fetch_version_job NEW_VERSIONS version "processing repo: " "${VERSION_SPECS[@]}"
+  resolve_all fetch_commit_job NEW_COMMITS commit "processing repo commit: " "${COMMIT_SPECS[@]}"
+}
+
 build_versions_body() {
   local repo key spec
 
   echo "versions:"
-  for repo in "${repos[@]}"; do
-    key="$(version_key_for "$repo")"
+  for spec in "${VERSION_SPECS[@]}"; do
+    read -r repo _ key <<<"$spec"
     echo "  # https://github.com/$repo"
     echo "  $key: ${NEW_VERSIONS[$key]}"
   done
@@ -345,7 +482,7 @@ build_versions_body() {
   echo
   echo "commits:"
 
-  for spec in "${commit_repos[@]}"; do
+  for spec in "${COMMIT_SPECS[@]}"; do
     read -r repo _ key <<<"$spec"
     echo "  # https://github.com/$repo"
     echo "  $key: ${NEW_COMMITS[$key]}"
@@ -361,19 +498,98 @@ build_checksums_body() {
   done < <(printf '%s\n' "${!NEW_CHECKSUMS[@]}" | sort)
 }
 
-write_generated_file() {
-  local output_file="$1" body="$2"
+stage_output_file() {
+  local label="$1" output_file="$2" body="$3" staged_file
 
   if [[ -f "$output_file" && "$body" == "$(tail -n +4 "$output_file")" ]]; then
-    return 2
+    echo "$label unchanged, skipping write: $output_file" >&2
+    return
   fi
 
+  staged_file="$STAGING_DIR/$(basename "$output_file")"
   {
     echo "# Auto-generated by ./update-version.sh — DO NOT EDIT"
     echo "# Generated at: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
     echo
     printf '%s\n' "$body"
-  } >"$output_file" || die "failed to write $output_file"
+  } >"$staged_file" || die "failed to stage $output_file"
+  chmod 0644 "$staged_file" || die "failed to set permissions on staged $output_file"
+  STAGED_OUTPUTS["$output_file"]="$staged_file"
+}
+
+validate_generated_data() {
+  local spec repo ref key url
+
+  for spec in "${VERSION_SPECS[@]}"; do
+    read -r repo ref key <<<"$spec"
+    [[ -n "${NEW_VERSIONS[$key]:-}" ]] || die "missing generated version for $key"
+  done
+  for spec in "${COMMIT_SPECS[@]}"; do
+    read -r repo ref key <<<"$spec"
+    [[ -n "${NEW_COMMITS[$key]:-}" ]] || die "missing generated commit for $key"
+  done
+  for url in "${URLS[@]}"; do
+    key="$(canonical_key_for_url "$url")"
+    [[ -n "${NEW_CHECKSUMS[$key]:-}" ]] || die "missing generated checksum for $url"
+  done
+}
+
+rollback_staged_outputs() {
+  local output_file
+
+  for output_file in "$VERSIONS_FILE" "$CHECKSUMS_FILE"; do
+    [[ -n "${STAGED_OUTPUTS[$output_file]:-}" ]] || continue
+    if [[ "${OUTPUT_EXISTED[$output_file]:-0}" == 1 ]]; then
+      if ! mv -f "${OUTPUT_BACKUPS[$output_file]}" "$output_file"; then
+        echo "error: failed to restore original generated file: $output_file" >&2
+      fi
+    elif ! rm -f "$output_file"; then
+      echo "error: failed to remove partially generated file: $output_file" >&2
+    fi
+  done
+  COMMIT_IN_PROGRESS=0
+}
+
+commit_staged_outputs() {
+  local output_file staged_file backup_file
+  local -a output_files=()
+
+  for output_file in "$VERSIONS_FILE" "$CHECKSUMS_FILE"; do
+    staged_file="${STAGED_OUTPUTS[$output_file]:-}"
+    [[ -n "$staged_file" ]] || continue
+    backup_file="$STAGING_DIR/$(basename "$output_file").original"
+    if [[ -e "$output_file" ]]; then
+      cp -p "$output_file" "$backup_file" || die "failed to back up $output_file"
+      OUTPUT_EXISTED["$output_file"]=1
+      OUTPUT_BACKUPS["$output_file"]="$backup_file"
+    else
+      OUTPUT_EXISTED["$output_file"]=0
+    fi
+    output_files+=("$output_file")
+  done
+
+  ((${#output_files[@]} > 0)) || return 0
+  COMMIT_IN_PROGRESS=1
+  for output_file in "${output_files[@]}"; do
+    staged_file="${STAGED_OUTPUTS[$output_file]}"
+    if ! mv -f "$staged_file" "$output_file"; then
+      rollback_staged_outputs
+      die "failed to replace $output_file; original generated files restored"
+    fi
+  done
+  COMMIT_IN_PROGRESS=0
+}
+
+stage_outputs() {
+  [[ -d "$DATA_DIR" ]] || die "missing data directory: $DATA_DIR"
+  STAGING_DIR="$(mktemp -d "$DATA_DIR/.update-version-stage.XXXXXX")" || die "failed to create output staging directory"
+  WORK_DIRS+=("$STAGING_DIR")
+
+  if ((!SKIP_VERSIONS)); then
+    stage_output_file versions "$VERSIONS_FILE" "$(build_versions_body)"
+  fi
+  stage_output_file checksums "$CHECKSUMS_FILE" "$(build_checksums_body)"
+  commit_staged_outputs
 }
 
 write_json_object() {
@@ -476,7 +692,6 @@ update_checksums() {
   local tmp_dir idx=0 key url sha256 failures=0
   local -A seen=()
 
-  collect_urls
   ((${#URLS[@]} > 0)) || die "no download URLs rendered"
 
   new_work_dir .update-version-checksums
@@ -508,31 +723,15 @@ main() {
   require_command gh
   require_command sha256sum
 
-  local repo
-  local -a version_specs=()
-
+  load_resource_catalog
+  validate_resource_catalog
   load_existing_versions
-
-  if ((SKIP_VERSIONS)); then
-    ((${#NEW_VERSIONS[@]} > 0)) || die "no existing versions.yaml to reuse, run without -s first"
-  else
-    for repo in "${repos[@]}"; do
-      version_specs+=("$repo v $(version_key_for "$repo")")
-    done
-    resolve_all fetch_version_job NEW_VERSIONS version "processing repo: " "${version_specs[@]}"
-    resolve_all fetch_commit_job NEW_COMMITS commit "processing repo commit: " "${commit_repos[@]}"
-    write_generated_file "$VERSIONS_FILE" "$(build_versions_body)"
-    if (( $? == 2 )); then
-      echo "versions unchanged, skipping write: $VERSIONS_FILE" >&2
-    fi
-  fi
-
+  resolve_versions
   load_existing_checksums
+  collect_urls
   update_checksums
-  write_generated_file "$CHECKSUMS_FILE" "$(build_checksums_body)"
-  if (( $? == 2 )); then
-    echo "checksums unchanged, skipping write: $CHECKSUMS_FILE" >&2
-  fi
+  validate_generated_data
+  stage_outputs
 }
 
 main

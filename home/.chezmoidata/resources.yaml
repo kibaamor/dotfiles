@@ -1,0 +1,200 @@
+resources:
+  releases:
+    - key: powerlevel10k
+      repo: romkatv/powerlevel10k
+      group: shell
+      label: ""
+    - key: zshautosuggestions
+      repo: zsh-users/zsh-autosuggestions
+      group: shell
+      label: ""
+    - key: zshsyntaxhighlighting
+      repo: zsh-users/zsh-syntax-highlighting
+      group: shell
+      label: ""
+    - key: zshyoushoulduse
+      repo: MichaelAquilina/zsh-you-should-use
+      group: shell
+      label: ""
+    - key: vimplug
+      repo: junegunn/vim-plug
+      group: shell
+      label: ""
+    - key: delta
+      repo: dandavison/delta
+      group: default
+      label: delta
+    - key: bat
+      repo: sharkdp/bat
+      group: default
+      label: bat
+    - key: fd
+      repo: sharkdp/fd
+      group: default
+      label: fd
+    - key: fzf
+      repo: junegunn/fzf
+      group: default
+      label: fzf
+    - key: direnv
+      repo: direnv/direnv
+      group: default
+      label: direnv
+    - key: ripgrep
+      repo: BurntSushi/ripgrep
+      group: default
+      label: rg
+    - key: lsd
+      repo: lsd-rs/lsd
+      group: default
+      label: lsd
+    - key: duf
+      repo: muesli/duf
+      group: default
+      label: duf
+    - key: age
+      repo: FiloSottile/age
+      group: default
+      label: age, age-keygen
+    - key: tlrc
+      repo: tldr-pages/tlrc
+      group: default
+      label: tldr
+    - key: jq
+      repo: jqlang/jq
+      group: default
+      label: jq
+    - key: yq
+      repo: mikefarah/yq
+      group: default
+      label: yq
+    - key: gdu
+      repo: dundee/gdu
+      group: default
+      label: gdu
+    - key: ipgeo
+      repo: kibaamor/ipgeo
+      group: default
+      label: ipgeo
+    - key: tproxy
+      repo: kevwan/tproxy
+      group: default
+      label: tproxy
+    - key: gping
+      repo: orf/gping
+      group: default
+      label: gping
+    - key: doggo
+      repo: mr-karan/doggo
+      group: default
+      label: doggo
+    - key: NTracecore
+      repo: nxtrace/NTrace-core
+      group: default
+      label: nexttrace
+    - key: ctop
+      repo: bcicen/ctop
+      group: default
+      label: ctop
+    - key: kubecolor
+      repo: kubecolor/kubecolor
+      group: default
+      label: kubecolor
+    - key: arkade
+      repo: alexellis/arkade
+      group: default
+      label: arkade
+    - key: upx
+      repo: upx/upx
+      group: default
+      label: upx
+    - key: shellcheck
+      repo: koalaman/shellcheck
+      group: default
+      label: ShellCheck
+    - key: ipstream
+      repo: kibaamor/ipstream
+      group: default
+      label: ipstream
+    - key: kubeshark
+      repo: kubeshark/kubeshark
+      group: extra
+      label: kubeshark
+    - key: kubefwd
+      repo: txn2/kubefwd
+      group: extra
+      label: kubefwd
+    - key: llmfit
+      repo: AlexsJones/llmfit
+      group: extra
+      label: llmfit
+    - key: mkcert
+      repo: FiloSottile/mkcert
+      group: arkade
+      label: mkcert
+    - key: dive
+      repo: wagoodman/dive
+      group: arkade
+      label: dive
+    - key: lazydocker
+      repo: jesseduffield/lazydocker
+      group: arkade
+      label: lazydocker
+    - key: minikube
+      repo: kubernetes/minikube
+      group: arkade
+      label: minikube
+    - key: kind
+      repo: kubernetes-sigs/kind
+      group: arkade
+      label: kind
+    - key: kubectx
+      repo: ahmetb/kubectx
+      group: arkade
+      label: kubectx, kubens
+    - key: k9s
+      repo: derailed/k9s
+      group: arkade
+      label: k9s
+    - key: helm
+      repo: helm/helm
+      group: arkade
+      label: helm
+
+  commits:
+    - key: ohmyzsh
+      repo: ohmyzsh/ohmyzsh
+      ref: master
+      group: shell
+    - key: zshbat
+      repo: fdellwing/zsh-bat
+      ref: master
+      group: shell
+    - key: vimconf
+      repo: kibaamor/vimconf
+      ref: main
+      group: shell
+    - key: gef
+      repo: hugsy/gef
+      ref: main
+      group: shell
+    - key: fzfgitsh
+      repo: junegunn/fzf-git.sh
+      ref: main
+      group: shell
+    - key: tpm
+      repo: tmux-plugins/tpm
+      ref: master
+      group: shell
+    - key: ponytail
+      repo: DietrichGebert/ponytail
+      ref: main
+      group: agent-skills
+    - key: mattpocockskills
+      repo: mattpocock/skills
+      ref: main
+      group: agent-skills
+    - key: superpowers
+      repo: obra/superpowers
+      ref: main
+      group: agent-skills
