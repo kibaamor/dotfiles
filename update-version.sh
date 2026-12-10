@@ -198,7 +198,7 @@ validate_resource_catalog() {
 
   default_section="$(readme_section '### Installed by default')"
   extra_section="$(readme_section '### Extra binaries')"
-  arkade_section="$(readme_section '### Binaries installed via arkade')"
+  arkade_section="$(readme_section '### Optional arkade binary group')"
 
   for key in "${!VERSION_KEYS[@]}"; do
     group="${RESOURCE_GROUPS[release:$key]}"
