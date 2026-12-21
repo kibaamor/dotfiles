@@ -49,15 +49,18 @@ command_exists brew && eval "$($(brew --prefix)/bin/brew shellenv)"
 
 # export MINIKUBE_HOME="$HOME/.minikube"
 
-export COMPOSE_BAKE=true
+export COMPOSE_BAKE=1
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 # https://github.blog/changelog/2026-04-22-github-cli-opt-out-usage-telemetry/
-export GH_TELEMETRY=false
-export DO_NOT_TRACK=true
+export GH_TELEMETRY=0
+export DO_NOT_TRACK=1
+
+# https://github.com/Fission-AI/OpenSpec
+export OPENSPEC_TELEMETRY=0
 
 # Disable GitHub Copilot auto update
-export COPILOT_AUTO_UPDATE=false
+export COPILOT_AUTO_UPDATE=0
 
 # https://code.claude.com/docs/en/env-vars
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
