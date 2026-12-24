@@ -6,6 +6,7 @@
 - For complex, multi-step, or error-prone tasks, carefully identify the objectives, constraints, assumptions, scope, and acceptance criteria before implementation.
 - Prefer established, well-maintained engineering solutions and existing project patterns over unnecessary custom implementations.
 - Avoid unnecessary abstractions, dependencies, tools, and architectural complexity.
+- When gathering information or interacting with external systems, prioritize available tools (e.g., MCP tools, APIs, and plugins) over manual workarounds.
 
 ## 2. Requirements and Planning
 
