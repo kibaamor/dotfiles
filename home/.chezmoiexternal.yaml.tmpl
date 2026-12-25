@@ -42,7 +42,7 @@
 ########################################################################################################################
 # AI agent skills
 
-{{- $agent_skill_suit := env "DOTFILES_AGENT_SKILL_SUIT" | default "basic" -}}
+{{- $agent_skill_suit := env "DOTFILES_AGENT_SKILL_SUIT" | default "none" -}}
 {{- if and (ne $agent_skill_suit "none") (ne $agent_skill_suit "basic") (ne $agent_skill_suit "matt") (ne $agent_skill_suit "superpowers") -}}
 {{- fail (printf "invalid DOTFILES_AGENT_SKILL_SUIT %q; expected basic, matt, superpowers, or none" $agent_skill_suit) -}}
 {{- end -}}

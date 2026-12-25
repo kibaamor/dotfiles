@@ -34,7 +34,7 @@ export GIT_USEREMAIL=x@x.x
 export DOTFILES_EXTRA_BINS=1
 # (Optional) Enable the arkade binary group (downloaded directly by chezmoi).
 export DOTFILES_ARKADE_BINS=1
-# (Optional) Choose an agent skill suite (defaults to basic).
+# (Optional) Choose an agent skill suite (defaults to none).
 export DOTFILES_AGENT_SKILL_SUIT=basic
 # (Optional) Set a mirror for GitHub-hosted downloads.
 export DOTFILES_MIRROR=https://cdn.gh-proxy.org
@@ -71,7 +71,7 @@ $env:GIT_USEREMAIL = "x@x.x"
 $env:DOTFILES_EXTRA_BINS = "1"
 # (Optional) Enable the arkade binary group (downloaded directly by chezmoi).
 $env:DOTFILES_ARKADE_BINS = "1"
-# (Optional) Choose an agent skill suite (defaults to basic).
+# (Optional) Choose an agent skill suite (defaults to none).
 $env:DOTFILES_AGENT_SKILL_SUIT = "basic"
 # (Optional) Set a mirror for GitHub-hosted downloads.
 $env:DOTFILES_MIRROR = "https://cdn.gh-proxy.org"
@@ -110,12 +110,12 @@ DOTFILES_MIRROR=https://cdn.gh-proxy.org chezmoi update
 ### Choose AI agent skills at update time
 
 `DOTFILES_AGENT_SKILL_SUIT` is re-read at every `chezmoi update`. If unset or empty,
-it defaults to `basic`.
+it defaults to `none`.
 
 | Value | Skills installed |
 | --- | --- |
-| `none` | none |
-| `basic` (default) | `ponytail` and `writing-for-agents` |
+| `none` (default) | none |
+| `basic` | `ponytail` and `writing-for-agents` |
 | `matt` | `ponytail` and skills from [`mattpocock/skills`](https://github.com/mattpocock/skills) |
 | `superpowers` | `ponytail` and selected skills from [`obra/superpowers`](https://github.com/obra/superpowers) |
 | Any other value | Template rendering fails with an error |
